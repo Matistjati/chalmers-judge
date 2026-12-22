@@ -1,0 +1,90 @@
+#!/usr/bin/env python3
+"""Pull the nightly backups from po (/var/backups/<app>), then thin out the old ones.
+
+Runs on the backup server, from webmaster's crontab. po can't reach the copies made here.
+usage: pull-po-backups [--prune-only] [directory]
+"""
+import datetime as dt
+import pathlib
+import re
+import shutil
+import subprocess
+import sys
+import time
+
+SOURCE = 'po-backups:'  # alias in ~/.ssh/config
+MIN_FREE = 15 << 30
+
+# app: (files to pull, the first pattern being the one that must be there; days, weeks and months to keep).
+# Keep more days than po does, or the files would be fetched again every night.
+APPS = {
+    'omogenjudge': (['omogenjudge-*.dump', 'omogenjudge-*.globals.sql'], (7, 4, 6)),
+    'skolbesok': (['db-*.sql.gz', 'media-*.tar.gz'], (35, 0, 6)),
+    'checklist': (['checklist-*.db'], (35, 0, 6)),
+}
+PERIODS = (lambda d: d, lambda d: d.isocalendar()[:2], lambda d: (d.year, d.month))
+DATE = re.compile(r'-(\d{4})-?(\d\d)-?(\d\d)[-.]')
+
+
+def pull(dest):
+    if shutil.disk_usage(dest).free < MIN_FREE:
+        sys.exit(f'less than {MIN_FREE >> 30} GiB free, not pulling')
+    cmd = ['rsync', '-rt', '--partial-dir=.partial', '--timeout=300', '--chmod=D700,F600']
+    for app, (patterns, _) in APPS.items():
+        cmd += [f'--include=/{app}/'] + [f'--include=/{app}/{p}' for p in patterns]
+    cmd += ['--exclude=*', SOURCE, f'{dest}/']
+    for wait in (60, 600, None):
+        code = subprocess.run(cmd).returncode
+        if code == 0:
+            return
+        if wait is None:
+            sys.exit(f'rsync failed ({code}), giving up')
+        print(f'rsync failed ({code}), trying again in {wait} s', flush=True)
+        time.sleep(wait)
+
+
+def kept(dates, counts):
+    """The newest date of each of the last days, weeks and months that have a backup."""
+    keep = set()
+    for count, period in zip(counts, PERIODS):
+        seen = set()
+        for d in sorted(dates, reverse=True):
+            if period(d) not in seen and len(seen) < count:
+                seen.add(period(d))
+                keep.add(d)
+    return keep
+
+
+def prune(folder, patterns, counts):
+    """Thin out one app's backups. Returns whether it has any."""
+    def dated(pattern):
+        return [(dt.date(*map(int, m.groups())), p) for p in folder.glob(pattern) if (m := DATE.search(p.name))]
+
+    dates = {d for d, _ in dated(patterns[0])}
+    if not dates:
+        print(f'{folder.name}: NO BACKUPS')
+        return False
+    keep = kept(dates, counts)
+    for d, p in sorted(f for pattern in patterns for f in dated(pattern)):
+        if d not in keep and d < max(dates):
+            p.unlink()
+            print(f'{folder.name}: removed {p.name}')
+    print(f'{folder.name}: {len(keep)} days kept, newest {max(keep)}')
+    return True
+
+
+def main():
+    args = sys.argv[1:]
+    prune_only = '--prune-only' in args
+    args = [a for a in args if a != '--prune-only']
+    dest = pathlib.Path(args[0]) if args else pathlib.Path.home() / 'po-backups'
+    dest.mkdir(mode=0o700, exist_ok=True)
+    print(f'--- {dt.datetime.now():%F %T}')
+    if not prune_only:
+        pull(dest)
+    if not all([prune(dest / app, *spec) for app, spec in APPS.items()]):
+        sys.exit(1)
+
+
+if __name__ == '__main__':
+    main()

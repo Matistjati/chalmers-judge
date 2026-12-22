@@ -1,0 +1,5 @@
+#!/bin/sh
+# The only thing the backup server's SSH key can run on po (see authorized_keys in README.md): read-only rsync from
+# /var/backups, of what the user pobackup may read. The status page warns when last-pull gets old.
+/usr/bin/rrsync -ro /var/backups || exit
+touch /var/lib/pobackup/last-pull
