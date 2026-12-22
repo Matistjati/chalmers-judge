@@ -1,0 +1,21 @@
+#!/bin/bash
+# Nightly dump of the judge database. Runs on the judge server as postgres, from /etc/cron.d/omogenjudge-backup.
+# The dump only gets its final name after it has been read back in full, so a file with that name is a good one.
+set -euo pipefail
+umask 027
+dir=/var/backups/omogenjudge
+name=omogenjudge-$(date -u +%F)
+tmp=$dir/.$name.partial
+
+exec 9>"$dir/.lock"
+flock -n 9 || { echo "another backup is running"; exit 1; }
+
+# The roles. Written before the dump: the status page checks the newest file, which must be the dump.
+pg_dumpall --globals-only > "$dir/$name.globals.sql"
+nice pg_dump -Fc -Z zstd:3 -f "$tmp" omogenjudge
+nice pg_restore -f /dev/null "$tmp"
+mv "$tmp" "$dir/$name.dump"
+echo "$name.dump ok, $(stat -c %s "$dir/$name.dump") bytes"
+
+# Three days here. The backup server keeps the older ones.
+find "$dir" -maxdepth 1 -type f \( -name 'omogenjudge-*' -o -name '.omogenjudge-*.partial' \) -mtime +2 -delete

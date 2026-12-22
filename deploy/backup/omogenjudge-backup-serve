@@ -1,0 +1,5 @@
+#!/bin/sh
+# The only thing the backup server's SSH key can run on the judge server (see authorized_keys in README.md):
+# read-only rsync from the dump directory. The status page warns when last-pull gets old.
+/usr/bin/rrsync -ro /var/backups/omogenjudge || exit
+touch /var/lib/pobackup/last-pull
