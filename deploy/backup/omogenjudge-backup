@@ -10,10 +10,12 @@ tmp=$dir/.$name.partial
 exec 9>"$dir/.lock"
 flock -n 9 || { echo "another backup is running"; exit 1; }
 
-# The roles. Written before the dump: the status page checks the newest file, which must be the dump.
-pg_dumpall --globals-only > "$dir/$name.globals.sql"
+pg_dumpall --globals-only > "$dir/.$name.globals.partial"  # the roles
 nice pg_dump -Fc -Z zstd:3 -f "$tmp" omogenjudge
 nice pg_restore -f /dev/null "$tmp"
+touch "$tmp"
+# The status page checks the newest file, which must be the dump at all times. So the roles don't appear before it is done.
+mv "$dir/.$name.globals.partial" "$dir/$name.globals.sql"
 mv "$tmp" "$dir/$name.dump"
 echo "$name.dump ok, $(stat -c %s "$dir/$name.dump") bytes"
 
