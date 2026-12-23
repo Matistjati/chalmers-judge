@@ -14,7 +14,7 @@ class ContestsTest(TestCase):
             short_name='slashud',
             start_time=timezone.now(),
             duration=timedelta(hours=5),
-            scoring_type=ScoringType.SCORING_WITH_BYTE_COUNT,
+            scoring_type=ScoringType.SCORING,
         )
         contest.save()
         contest.refresh_from_db()

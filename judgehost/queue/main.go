@@ -16,8 +16,9 @@ import (
 )
 
 type dbConfig struct {
-	Server string
-	Port   int
+	Server   string
+	Port     int
+	Password string
 }
 
 type hostConfig struct {
@@ -53,7 +54,7 @@ func main() {
 
 	hostClient := NewClient(fmt.Sprintf("%s:%d", conf.Judgehosts.Server, conf.Judgehosts.Port))
 
-	connStr := fmt.Sprintf("postgres://omogenjudge:omogenjudge@%s:%d/omogenjudge", conf.Database.Server, conf.Database.Port)
+	connStr := storage.ConnString(conf.Database.Server, conf.Database.Port, conf.Database.Password)
 	if err := storage.Init(connStr); err != nil {
 		panic(err)
 	}

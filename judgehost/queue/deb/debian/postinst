@@ -6,4 +6,8 @@ if ! id -u omogenjudge-queue >/dev/null 2>&1; then
   adduser --system omogenjudge-queue --no-create-home --quiet
 fi
 
+# May contain the database password
+chown omogenjudge-queue /etc/omogen/queue.toml
+chmod 0600 /etc/omogen/queue.toml
+
 systemctl start omogenjudge-queue

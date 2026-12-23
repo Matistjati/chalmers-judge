@@ -1,4 +1,5 @@
 import dataclasses
+import secrets
 from typing import Iterable, Optional
 
 import django.contrib.auth
@@ -114,7 +115,8 @@ def social_create(request: OmogenRequest) -> HttpResponse:
                     username=form_data['username'],
                     full_name=form_data['full_name'],
                     email=email,
-                    password=None)
+                    password=None,
+                    email_validated=True)
                 django.contrib.auth.login(request, account)
                 return redirect("home")
     else:
@@ -131,6 +133,15 @@ def oauth_login(request: OmogenRequest, username_suggestion: Optional[str], emai
                 full_name: Optional[str]) -> HttpResponse:
     try:
         existing_account = find_user_by_email(email)
+        if not existing_account.email_validated:
+            # Whoever registered this account never proved that they own the email, but this user just did. Drop the
+            # password (which also ends any other sessions), so that nobody else keeps access to the account.
+            if existing_account.has_usable_password():
+                existing_account.set_unusable_password()
+                messages.warning(request, "The email of your account had never been verified, so its password was "
+                                          "removed. Keep logging in the way you did now.")
+            existing_account.email_validated = True
+            existing_account.save(update_fields=["password", "email_validated"])
         django.contrib.auth.login(request, existing_account)
         return redirect("home")
     except Account.DoesNotExist:
@@ -141,10 +152,27 @@ def oauth_login(request: OmogenRequest, username_suggestion: Optional[str], emai
     return redirect("social-create")
 
 
+def _new_oauth_state(request: OmogenRequest, provider: str) -> str:
+    state = secrets.token_urlsafe(32)
+    request.session[f"oauth_state_{provider}"] = state
+    return state
+
+
+def _check_oauth_state(request: OmogenRequest, provider: str) -> bool:
+    """Whether this callback belongs to a login that was started in the same session."""
+    expected = request.session.pop(f"oauth_state_{provider}", None)
+    if expected and secrets.compare_digest(expected.encode(), request.GET.get("state", "").encode()):
+        return True
+    messages.error(request, "The login attempt had expired. Please try again.")
+    return False
+
+
 def github_auth(request: OmogenRequest) -> HttpResponse:
     oauth_details = OAUTH_DETAILS["github"]
     client = WebApplicationClient(oauth_details["client_id"])
     if "code" in request.GET:
+        if not _check_oauth_state(request, "github"):
+            return redirect("login")
         code = request.GET["code"]
         request_params = client.prepare_request_body(code=code, client_secret=oauth_details["client_secret"])
         response = requests.post("https://github.com/login/oauth/access_token", data=request_params)
@@ -167,6 +195,7 @@ def github_auth(request: OmogenRequest) -> HttpResponse:
     else:
         url, _, _ = client.prepare_authorization_request(
             "https://github.com/login/oauth/authorize",
+            state=_new_oauth_state(request, "github"),
             scope=["read:user", "user:email"],
         )
         return redirect(url)
@@ -176,6 +205,8 @@ def discord_auth(request: OmogenRequest) -> HttpResponse:
     oauth_details = OAUTH_DETAILS["discord"]
     client = WebApplicationClient(oauth_details["client_id"])
     if "code" in request.GET:
+        if not _check_oauth_state(request, "discord"):
+            return redirect("login")
         code = request.GET["code"]
         request_params = client.prepare_request_body(
             code=code,
@@ -198,6 +229,7 @@ def discord_auth(request: OmogenRequest) -> HttpResponse:
     else:
         url, _, _ = client.prepare_authorization_request(
             "https://discord.com/oauth2/authorize",
+            state=_new_oauth_state(request, "discord"),
             redirect_url=request.build_absolute_uri(reverse("discord-login")),
             scope=["identify", "email"],
         )

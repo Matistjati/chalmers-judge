@@ -1,15 +1,15 @@
 import dataclasses
 import math
 from collections import defaultdict
-from typing import Dict, List, Optional, Set, Tuple
+from typing import Dict, List, Optional, Set, Tuple, Union
 
+from django.contrib.auth.models import AnonymousUser
 from django.db.models import Max
 from django.http import HttpResponse
 
-from omogenjudge.contests.archive_progress import problem_max_scores
+from omogenjudge.contests.archive_progress import problem_max_scores, viewable_archive_contest_ids
 from omogenjudge.storage.models import (
     Account,
-    ContestGroupContest,
     ContestProblem,
     Problem,
     Submission,
@@ -41,16 +41,10 @@ class LeaderboardArgs:
     my_row: Optional[LeaderboardRow] = None
 
 
-def _visible_problem_ids() -> Tuple[Set[int], Dict[int, float]]:
-    archive_contest_ids = list(
-        ContestGroupContest.objects
-        .filter(contest__published=True)
-        .values_list('contest_id', flat=True)
-        .distinct()
-    )
+def _visible_problem_ids(user: Union[AnonymousUser, Account]) -> Tuple[Set[int], Dict[int, float]]:
     contest_problems_qs = (
         ContestProblem.objects
-        .filter(contest_id__in=archive_contest_ids)
+        .filter(contest_id__in=viewable_archive_contest_ids(user))
         .select_related('problem', 'problem__current_version')
         .prefetch_related('problem__current_version__testgroups')
     )
@@ -63,7 +57,7 @@ def _visible_problem_ids() -> Tuple[Set[int], Dict[int, float]]:
 
 
 def view_leaderboard(request: OmogenRequest) -> HttpResponse:
-    problem_ids, max_scores = _visible_problem_ids()
+    problem_ids, max_scores = _visible_problem_ids(request.user)
 
     best_rows = (
         Submission.objects

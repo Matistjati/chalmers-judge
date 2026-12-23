@@ -2,16 +2,32 @@ package storage
 
 import (
 	"database/sql"
+	"fmt"
 	"github.com/google/logger"
 	"github.com/lib/pq"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 	"gorm.io/gorm/schema"
+	"net/url"
 	"time"
 )
 
 var Db *sql.DB
 var GormDB *gorm.DB
+
+// ConnString returns the connection string of the judge database. An empty password means the default one.
+func ConnString(server string, port int, password string) string {
+	if password == "" {
+		password = "omogenjudge"
+	}
+	u := url.URL{
+		Scheme: "postgres",
+		User:   url.UserPassword("omogenjudge", password),
+		Host:   fmt.Sprintf("%s:%d", server, port),
+		Path:   "/omogenjudge",
+	}
+	return u.String()
+}
 
 func Init(connStr string) error {
 	var err error

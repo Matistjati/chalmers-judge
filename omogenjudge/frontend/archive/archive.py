@@ -11,6 +11,7 @@ from omogenjudge.contests.archive_progress import (
     problem_max_scores,
     progress_from_solved_set,
     user_solved_problem_ids,
+    viewable_archive_contest_ids,
 )
 from omogenjudge.contests.contest_groups import groups_by_shortnames, root_contest_groups
 from omogenjudge.storage.models import (
@@ -68,11 +69,12 @@ def view_archive(request: OmogenRequest, group_path: Optional[str] = None) -> Ht
     group_entries = [ArchiveGroupEntry(group=g) for g in groups]
 
     if request.user.is_authenticated:
+        viewable_contest_ids = viewable_archive_contest_ids(request.user)
         group_problem_ids: Dict[int, set[int]] = {
-            g.contest_group_id: collect_problem_ids_for_group(g) for g in groups
+            g.contest_group_id: collect_problem_ids_for_group(g, viewable_contest_ids) for g in groups
         }
         contest_problem_ids: Dict[int, set[int]] = {
-            ac.contest.contest_id: collect_problem_ids_for_contest(ac.contest.contest)
+            ac.contest.contest_id: collect_problem_ids_for_contest(ac.contest.contest, viewable_contest_ids)
             for ac in contests
         }
         all_problem_ids: set[int] = set()

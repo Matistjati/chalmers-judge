@@ -16,4 +16,8 @@ def find_user_by_username(username: str) -> Account:
 
 
 def find_user_by_email(email: str) -> Account:
-    return Account.objects.get(email__iexact=email)
+    account = Account.objects.get(email__iexact=email)
+    # The database may consider different letters equal when ignoring case, such as the Turkish dotless i.
+    if account.email.lower() != email.lower():
+        raise Account.DoesNotExist
+    return account

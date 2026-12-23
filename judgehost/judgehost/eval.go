@@ -145,10 +145,9 @@ func evaluate(runId int64) error {
 	if err := json.Unmarshal(run.ProblemVersion.IncludedFiles, &includedCode); err != nil {
 		return err
 	}
-	logger.Infof("Lang: %v, included code:", run.Submission.Language, includedCode)
 	extraFiles := includedCode.FilesByLanguage[run.Submission.Language]
 
-	logger.Infof("Files: %v", submissionFiles)
+	logger.Infof("Lang: %v, %d submitted files, %d included files", run.Submission.Language, len(submissionFiles.Files), len(extraFiles))
 	for path, content := range submissionFiles.Files {
 		if _, hasExtraFile := extraFiles[path]; hasExtraFile {
 			continue
@@ -163,7 +162,6 @@ func evaluate(runId int64) error {
 		})
 	}
 
-	logger.Infof("Extra files: %v", extraFiles)
 	for path, content := range extraFiles {
 		program.Sources = append(program.Sources, &apipb.SourceFile{
 			Path:     filepath.Base(path),

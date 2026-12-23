@@ -3,17 +3,17 @@ import mimetypes
 from typing import List, Optional
 
 from django.http import Http404, HttpResponse
-from django.shortcuts import redirect
 from django.urls import reverse
+from django.utils.cache import patch_cache_control
 
-from omogenjudge.frontend.decorators import only_started_contests
 from omogenjudge.frontend.problems.submit import SOURCE_CODE_LIMIT, SubmitForm
 from omogenjudge.frontend.submissions.view_submission import SubmissionWithSubtasks
-from omogenjudge.problems.lookup import NoSuchLanguage, find_statement_file, get_problem_for_view
-from omogenjudge.problems.permissions import can_view_problem
+from omogenjudge.problems.lookup import NoSuchLanguage, find_statement_file, get_problem_for_view, problem_by_name
+from omogenjudge.problems.permissions import can_view_problem, can_view_problem_in_any_contest
 from omogenjudge.problems.testgroups import get_submission_subtask_scores, get_subtask_scores
-from omogenjudge.storage.models import Problem, ProblemStatementFile, Language
+from omogenjudge.storage.models import Problem, ProblemStatement, ProblemStatementFile, Language
 from omogenjudge.submissions.lookup import list_account_problem_submissions
+from omogenjudge.util.contest_urls import redirect_contest
 from omogenjudge.util.django_types import OmogenRequest
 from omogenjudge.util.templates import render_template
 
@@ -38,17 +38,16 @@ class ViewArgs:
     attachments: list[tuple[str, str]]
 
 
-@only_started_contests
 def view_problem(request: OmogenRequest, short_name: str, language: Optional[str] = None) -> HttpResponse:
+    # Check access before anything else, so that no response reveals that a hidden problem exists.
     try:
+        if not can_view_problem(problem_by_name(short_name)):
+            raise Http404
         problem, statement, available_languages = get_problem_for_view(short_name, language=language)
-    except Problem.DoesNotExist:
+    except (Problem.DoesNotExist, ProblemStatement.DoesNotExist):
         raise Http404
     except NoSuchLanguage:
-        return redirect('problem', short_name=short_name)
-
-    if not can_view_problem(problem):
-        raise Http404
+        return redirect_contest('problem', short_name=short_name)
 
     attachments = {f.file_path: reverse('problem_attachment', args=[short_name, f.file_path]) for f in problem.statement_files.all()}
     subtasks = get_subtask_scores(problem.current_version)
@@ -81,16 +80,20 @@ def view_problem(request: OmogenRequest, short_name: str, language: Optional[str
     return render_template(request, 'problems/view_problem.html', args)
 
 
-@only_started_contests
 def problem_statement_file(request: OmogenRequest,
                            short_name: str,
                            file_path: str) -> HttpResponse:
     try:
+        if not can_view_problem_in_any_contest(problem_by_name(short_name)):
+            raise Http404
         file = find_statement_file(short_name, file_path)
-    except ProblemStatementFile.DoesNotExist:
+    except (Problem.DoesNotExist, ProblemStatementFile.DoesNotExist):
         raise Http404
     mime_type, encoding = mimetypes.guess_type(request.path)
     if encoding:
         mime_type = f'{mime_type}; charset={encoding}'
-    return HttpResponse(content=file.statement_file.file_contents,
-                        content_type=mime_type)
+    response = HttpResponse(content=file.statement_file.file_contents,
+                            content_type=mime_type)
+    # Who may see the file depends on the user, so shared caches must not store it.
+    patch_cache_control(response, private=True)
+    return response

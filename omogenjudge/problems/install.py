@@ -209,6 +209,8 @@ def _add_statement(problem: ToolsProblem, language_code: str, db_problem: Proble
         for root, _, files in os.walk(tmp_dest):
             for file in files:
                 file_path = os.path.join(root, file)
+                if file_path == os.path.join(tmp_dest, 'index.html'):
+                    continue  # The statement itself, already stored in statement.html
                 rel_path = os.path.relpath(file_path, tmp_dest)
                 with open(file_path, 'rb') as statement_file:
                     ProblemStatementFile(

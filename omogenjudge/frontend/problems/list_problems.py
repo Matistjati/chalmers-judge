@@ -9,12 +9,11 @@ from omogenjudge.contests.archive_progress import (
     problem_max_scores,
     user_best_scores,
     user_solved_problem_ids,
+    viewable_archive_contest_ids,
 )
 from omogenjudge.contests.scoreboard import ScoreboardMaker, ScoreboardTeam, load_scoreboard
-from omogenjudge.frontend.decorators import only_started_contests
 from omogenjudge.storage.models import (
     Contest,
-    ContestGroupContest,
     ContestProblem,
     Problem,
     ProblemStatement,
@@ -23,7 +22,6 @@ from omogenjudge.util.django_types import OmogenRequest
 from omogenjudge.util.templates import render_template
 
 
-@only_started_contests
 def list_problems(request: OmogenRequest) -> HttpResponse:
     if request.contest:
         return list_contest_problems(request, request.contest)
@@ -36,7 +34,6 @@ class ContestProblemArgs:
     team_results: Optional[ScoreboardTeam] = None
 
 
-@only_started_contests
 def list_contest_problems(request: OmogenRequest, contest: Contest) -> HttpResponse:
     user = request.user
     scoreboard = load_scoreboard(contest)
@@ -67,15 +64,9 @@ class ArchiveProblemsArgs:
 
 
 def list_archive_problems(request: OmogenRequest) -> HttpResponse:
-    archive_contest_ids = list(
-        ContestGroupContest.objects
-        .filter(contest__published=True)
-        .values_list('contest_id', flat=True)
-        .distinct()
-    )
     contest_problems_qs = (
         ContestProblem.objects
-        .filter(contest_id__in=archive_contest_ids)
+        .filter(contest_id__in=viewable_archive_contest_ids(request.user))
         .select_related('contest', 'problem', 'problem__current_version')
         .prefetch_related('problem__current_version__testgroups')
         .prefetch_related(Prefetch(

@@ -24,6 +24,8 @@ def get_problem_for_view(short_name: str, *, language: Optional[str] = None) -> 
     statements: dict[str, ProblemStatement] = {}
     for statement in problem.statements.all():
         statements[statement.language] = statement
+    if not statements:
+        raise ProblemStatement.DoesNotExist
     available_languages = sorted(list(statements.keys()))
     if language and language not in statements:
         raise NoSuchLanguage

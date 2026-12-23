@@ -1,7 +1,7 @@
 from datetime import timedelta
 from typing import Optional
 
-from django.core.signing import TimestampSigner, SignatureExpired
+from django.core.signing import BadSignature, SignatureExpired, TimestampSigner
 from django.http import Http404
 from django.urls import reverse
 
@@ -11,7 +11,8 @@ from omogenjudge.util.email import send_email, VERIFY_TEMPLATE
 from omogenjudge.util.request_global import current_request
 
 
-def register_account(*, username: str, full_name: str, email: str, password: Optional[str]) -> Account:
+def register_account(*, username: str, full_name: str, email: str, password: Optional[str],
+                     email_validated: bool = False) -> Account:
     """Registers a new account.
 
     No validation of the username or email is performed.
@@ -20,7 +21,8 @@ def register_account(*, username: str, full_name: str, email: str, password: Opt
     account = Account(
         username=normalize_username(username),
         full_name=full_name,
-        email=email)
+        email=email,
+        email_validated=email_validated)
     if password:
         account.set_password(password)
     else:
@@ -45,8 +47,11 @@ def create_verification_link(account: Account) -> str:
 
 
 def verify_account_from_token(verification_token: str) -> tuple[Account, bool]:
-    account_info = TimestampSigner().unsign_object(verification_token, max_age=timedelta(days=7))
-    account = Account.objects.get(account_id=account_info["account_id"])
+    try:
+        account_info = TimestampSigner().unsign_object(verification_token)
+        account = Account.objects.get(account_id=account_info["account_id"])
+    except (BadSignature, Account.DoesNotExist):
+        raise Http404
     try:
         TimestampSigner().unsign_object(verification_token, max_age=timedelta(days=7))
     except SignatureExpired:

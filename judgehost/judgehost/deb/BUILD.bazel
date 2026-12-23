@@ -25,7 +25,7 @@ pkg_tar(
     srcs = [
         "//judgehost/deb:judgehost.toml",
     ],
-    mode = "0755",
+    mode = "0600",
     package_dir = "/etc/omogen/",
     strip_prefix = "/judgehost/deb",
 )
@@ -44,6 +44,7 @@ pkg_deb(
     name = "omogenjudge-host",
     architecture = "amd64",
     built_using = "bazel",
+    conffiles = ["/etc/omogen/judgehost.toml"],
     data = ":debian-data",
     depends = [
         "omogenexec",

@@ -10,7 +10,7 @@ server {
     }
 
     location / {
-        uwsgi_pass      127.0.0.1:62542;
+        uwsgi_pass      unix:/var/lib/omogen/web/run/uwsgi.socket;
         include     /etc/nginx/uwsgi_params;
     }
 }

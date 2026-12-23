@@ -15,8 +15,18 @@ case "$1" in
 		adduser --system --no-create-home --quiet --gecos "user for omogenjudge-web service" \
 			--ingroup omogenjudge-web omogenjudge-web
 
+        # The socket inherits the group of this directory, so that only nginx can reach it.
         mkdir -p /var/lib/omogen/web/run
-        chown omogenjudge-web:omogenjudge-web /var/lib/omogen/web/run
+        chown omogenjudge-web:www-data /var/lib/omogen/web/run
+        chmod 2750 /var/lib/omogen/web/run
+
+        # Contains secrets
+        if grep -q 'default very insecure key!' /etc/omogen/web.toml; then
+            key=$(od -An -N48 -tx1 /dev/urandom | tr -d ' \n')
+            sed -i "s/default very insecure key!/$key/" /etc/omogen/web.toml
+        fi
+        chown root:omogenjudge-web /etc/omogen/web.toml
+        chmod 0640 /etc/omogen/web.toml
 
         /var/lib/omogen/bin/migrate-db
 		;;

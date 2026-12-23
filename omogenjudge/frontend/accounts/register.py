@@ -35,13 +35,13 @@ class RegisterForm(forms.Form):
     password_confirmation = forms.CharField(label='Password confirmation', strip=False, widget=PasswordInput())
 
     def clean_username(self):
-        username = self.data['username']
+        username = self.cleaned_data['username']
         if username_exists(username):
             raise ValidationError('This username is already in use')
         return username
 
     def clean_email(self):
-        email = self.data['email']
+        email = self.cleaned_data['email']
         if email_exists(email):
             raise ValidationError('This email is already in use')
         return email
@@ -94,9 +94,6 @@ def register(request: OmogenRequest) -> HttpResponse:
         if account:
             if REQUIRE_EMAIL_AUTH:
                 send_verification_email(account)
-            else:
-                account.email_validated = True
-                account.save()
             django.contrib.auth.login(request, account)
             messages.add_message(request, messages.SUCCESS,
                                  'Your account was successfully created. You can now start solving problems!')
@@ -118,8 +115,7 @@ class OldAccountArgs:
 def verify_account(request: OmogenRequest, verify_token: str) -> HttpResponse:
     account, ok = verify_account_from_token(verify_token)
     if not ok:
-        messages.error(request, "The verification link you clicked had expired since it's over 7 days old. "
-                                "We have sent a new verification link to the same email.")
+        messages.error(request, "The verification link you clicked had expired since it's over 7 days old.")
         return redirect('login')
 
     django.contrib.auth.login(request, account)

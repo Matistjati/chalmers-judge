@@ -11,4 +11,8 @@ mkdir -p /var/lib/omogen/{cache,submissions,validators,graders}
 
 chown omogenjudge-host:omogenexec-users /var/lib/omogen/{cache,submissions,validators,graders}
 
+# May contain the database password
+chown omogenjudge-host /etc/omogen/judgehost.toml
+chmod 0600 /etc/omogen/judgehost.toml
+
 systemctl start omogenjudge-host

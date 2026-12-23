@@ -4,7 +4,8 @@ from typing import Dict, Optional
 from django.db.models import Prefetch
 from django.http import HttpResponse
 
-from omogenjudge.frontend.decorators import only_started_contests, requires_contest, requires_user
+from omogenjudge.contests.permissions import can_view_contest_problems
+from omogenjudge.frontend.decorators import requires_contest, requires_user
 from omogenjudge.frontend.submissions.view_submission import ProblemWithScores, SubmissionWithSubtasks
 from omogenjudge.problems.lookup import contest_problems_with_grading
 from omogenjudge.problems.testgroups import get_submission_subtask_scores, get_subtask_scores
@@ -89,12 +90,12 @@ def submission_queue(request: OmogenRequest, user: Account, contest: Contest) ->
 
 @requires_user()
 @requires_contest
-@only_started_contests
 def my_submissions(request: OmogenRequest, user: Account, contest: Contest) -> HttpResponse:
     # TODO: add page for non-contests
+    # Before the contest starts, the user's old submissions would reveal which problems are reused in it.
     problems = [
         ProblemWithScores(problem=cp.problem, subtask_scores=get_subtask_scores(cp.problem.current_version))
-        for cp in contest_problems_with_grading(contest)]
+        for cp in contest_problems_with_grading(contest)] if can_view_contest_problems(contest, user) else []
 
     problem_map = {p.problem.problem_id: p for p in problems}
 

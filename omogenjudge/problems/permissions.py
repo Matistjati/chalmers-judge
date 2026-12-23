@@ -1,4 +1,4 @@
-from omogenjudge.contests.permissions import team_can_view_problems
+from omogenjudge.contests.permissions import can_view_contest_problems, viewable_contests
 from omogenjudge.problems.lookup import contest_problems
 from omogenjudge.storage.models import Contest, Problem
 from omogenjudge.teams.lookup import contest_team_for_user
@@ -16,7 +16,15 @@ def can_view_problem(problem: Problem) -> bool:
     cproblems = contest_problems(contest)
     if not any(problem.problem_id == contest_problem.problem_id for contest_problem in cproblems):
         return False
-    return team_can_view_problems(contest, contest_team_for_user(contest, user))
+    return can_view_contest_problems(contest, user)
+
+
+def can_view_problem_in_any_contest(problem: Problem) -> bool:
+    """For URLs that do not say which contest the problem is viewed through, such as statement images."""
+    user = current_request().user
+    if user.is_superuser:
+        return True
+    return bool(viewable_contests(Contest.objects.filter(contestproblem__problem=problem, published=True), user))
 
 
 def can_submit_in_contest(contest: Contest) -> bool:

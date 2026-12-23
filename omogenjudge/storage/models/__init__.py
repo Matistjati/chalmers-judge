@@ -13,6 +13,25 @@ from omogenjudge.storage.models.submissions import SubmissionGroupRun, Submissio
 from omogenjudge.storage.models.teams import TeamMember, Team, ImportedTeam, ImportedSubmission
 
 
+class AccountAdmin(admin.ModelAdmin):
+    """Only superusers may hand out privileges or edit accounts that have them."""
+
+    def get_readonly_fields(self, request, obj=None):
+        if request.user.is_superuser:
+            return ()
+        return 'is_staff', 'is_superuser', 'groups', 'user_permissions'
+
+    def has_change_permission(self, request, obj=None):
+        return super().has_change_permission(request, obj) and self._may_edit(request, obj)
+
+    def has_delete_permission(self, request, obj=None):
+        return super().has_delete_permission(request, obj) and self._may_edit(request, obj)
+
+    @staticmethod
+    def _may_edit(request, obj):
+        return request.user.is_superuser or obj is None or not (obj.is_staff or obj.is_superuser)
+
+
 class TeamMemberInline(admin.TabularInline):
     model = TeamMember
 
@@ -31,6 +50,15 @@ class ContestProblemInline(admin.TabularInline):
 
 class ContestAdmin(admin.ModelAdmin):
     inlines = (ContestProblemInline, TeamInline)
+
+    def save_model(self, request, obj, form, change):
+        old_start = Contest.objects.values_list('start_time', flat=True).get(pk=obj.pk) if change else None
+        super().save_model(request, obj, form, change)
+        # Teams that joined themselves have a copy of the start time. Without this, they could still see the
+        # problems of a contest that was postponed after they joined.
+        if old_start and old_start != obj.start_time and not obj.flexible_start_window_end_time:
+            Team.objects.filter(contest=obj, practice=False, contest_start_time=old_start) \
+                .update(contest_start_time=obj.start_time)
 
 
 class ProblemAdmin(admin.ModelAdmin):
@@ -71,7 +99,7 @@ class ContestGroupAdmin(admin.ModelAdmin):
     inlines = (ContestGroupContestInline,)
 
 
-admin.site.register(Account)
+admin.site.register(Account, AccountAdmin)
 admin.site.register(Contest, ContestAdmin)
 admin.site.register(ContestProblem)
 admin.site.register(ContestGroup, ContestGroupAdmin)

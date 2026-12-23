@@ -5,6 +5,7 @@ from typing import List, Optional
 from django.http import Http404, HttpResponse
 from django.shortcuts import redirect
 
+from omogenjudge.contests.permissions import can_view_contest_problems
 from omogenjudge.frontend.decorators import requires_user
 from omogenjudge.problems.lookup import contest_problems
 from omogenjudge.problems.testgroups import get_subtask_scores, get_submission_subtask_scores, \
@@ -39,13 +40,20 @@ class ViewArgs:
     sample_feedback: List[SampleFeedback]
 
 
+def _submission_or_404(sub_id: int) -> Submission:
+    try:
+        return get_submission_for_view(sub_id)
+    except Submission.DoesNotExist:
+        raise Http404
+
+
 @requires_user()
 def view_submission(request: OmogenRequest, sub_id: int, user: Account) -> HttpResponse:
     if request.contest:
         return view_contest_submission(request, request.contest, user, sub_id)
     if not user.is_superuser:
         raise Http404
-    submission = get_submission_for_view(sub_id)
+    submission = _submission_or_404(sub_id)
     cp = (ContestProblem.objects
           .filter(problem_id=submission.problem_id)
           .select_related('contest')
@@ -57,7 +65,9 @@ def view_submission(request: OmogenRequest, sub_id: int, user: Account) -> HttpR
 
 
 def view_contest_submission(request: OmogenRequest, contest: Contest, user: Account, sub_id: int) -> HttpResponse:
-    submission = get_submission_for_view(sub_id)
+    if not can_view_contest_problems(contest, user):
+        raise Http404
+    submission = _submission_or_404(sub_id)
     problems = contest_problems(contest, problem_ids=[submission.problem_id])
     if not problems:
         raise Http404

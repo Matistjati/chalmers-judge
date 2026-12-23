@@ -8,8 +8,14 @@ from omogenjudge.teams.lookup import contest_team_for_user
 class TeamExists(Exception): pass
 
 
+def _lock_account(user: Account):
+    # Makes concurrent registrations wait for each other, so that they can not create two teams for the same user.
+    Account.objects.select_for_update().get(account_id=user.account_id)
+
+
 def register_user_for_practice(contest: Contest, user: Account):
     with transaction.atomic():
+        _lock_account(user)
         if contest_team_for_user(contest, user):
             raise TeamExists()
         team = Team(contest=contest, practice=True)
@@ -19,6 +25,7 @@ def register_user_for_practice(contest: Contest, user: Account):
 
 def register_user_for_virtual(contest: Contest, user: Account):
     with transaction.atomic():
+        _lock_account(user)
         if contest_team_for_user(contest, user):
             raise TeamExists()
         team = Team(contest=contest, practice=True, contest_start_time=timezone.now())
@@ -27,6 +34,7 @@ def register_user_for_virtual(contest: Contest, user: Account):
     
 def register_user_for_ongoing(contest: Contest, user: Account):
     with transaction.atomic():
+        _lock_account(user)
         if contest_team_for_user(contest, user):
             raise TeamExists()
         

@@ -5,5 +5,6 @@ set -v
 
 sudo ls > /dev/null
 ./build-web.sh
-sudo dpkg -i omogenjudge-web.deb
+# Keep configuration files that were edited on this machine, rather than asking about them.
+sudo dpkg -i --force-confdef --force-confold omogenjudge-web.deb
 sudo service omogenjudge-web restart

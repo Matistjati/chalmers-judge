@@ -13,7 +13,14 @@ To install The system:
 1. Install the built `omogenjudge-host.deb` package on all machines that should judge submissions. 
 
 ## Configuration
-All configuration lives in `/etc/omogen/`.
+All configuration lives in `/etc/omogen/`. The files contain secrets and are only readable by root and the service using them,
+so run `install-problem` and similar scripts with `sudo`.
+
+To change the database password, set `password` under `[database]` in `web.toml`, `queue.toml` and `judgehost.toml`, run
+`ALTER ROLE omogenjudge PASSWORD '...'` in PostgreSQL and restart the three services.
+
+The web server listens only on the Unix socket `/var/lib/omogen/web/run/uwsgi.socket`. An nginx site from before this change
+that still has `uwsgi_pass 127.0.0.1:62542` must be updated to `uwsgi_pass unix:/var/lib/omogen/web/run/uwsgi.socket`.
 
 ## Frontend Development Setup
 First, follow the setup and configuration sections to set up the backend, except that you shouldn't install `omogenjudge-web`.
@@ -29,6 +36,9 @@ To start the frontend server, you need to perform two steps:
 
 1. Start the frontend asset compiler to build CSS and JavaScript upon changes by running `./frontend_assets/watch_assets.sh`.
 1. Start the webserver by running `poetry run python manage.py runserver`.
+
+Run the tests with `poetry run python manage.py test`. They need a PostgreSQL user that may create databases
+(`ALTER USER omogenjudge CREATEDB`).
 
 After pulling in new changes, you might need to do two things:
 1. Re-run `./development/install_devdeps.sh` since dependencies might have been updated.

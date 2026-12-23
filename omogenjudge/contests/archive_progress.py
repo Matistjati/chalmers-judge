@@ -1,9 +1,11 @@
 import dataclasses
 import math
-from typing import Dict, Iterable, Optional
+from typing import Dict, Iterable, Optional, Union
 
+from django.contrib.auth.models import AnonymousUser
 from django.db.models import Max
 
+from omogenjudge.contests.permissions import viewable_contests
 from omogenjudge.problems.testgroups import get_subtask_scores
 from omogenjudge.storage.models import (
     Account,
@@ -84,16 +86,24 @@ def user_best_scores(user: Account, problem_ids: Iterable[int]) -> Dict[int, Opt
     return {r['problem_id']: r['best_score'] for r in rows}
 
 
-def collect_problem_ids_for_contest(contest: Contest) -> set[int]:
+def viewable_archive_contest_ids(user: Union[AnonymousUser, Account]) -> set[int]:
+    """Published contests in the archive whose problems the user may currently see."""
+    contests = Contest.objects.filter(published=True, group_contests__isnull=False).distinct()
+    return {contest.contest_id for contest in viewable_contests(contests, user)}
+
+
+def collect_problem_ids_for_contest(contest: Contest, viewable_contest_ids: set[int]) -> set[int]:
+    if contest.contest_id not in viewable_contest_ids:
+        return set()
     return set(contest.contestproblem_set.values_list('problem_id', flat=True))
 
 
-def collect_problem_ids_for_group(group: ContestGroup) -> set[int]:
+def collect_problem_ids_for_group(group: ContestGroup, viewable_contest_ids: set[int]) -> set[int]:
     ids: set[int] = set()
     for sub in group.subgroups:
-        ids |= collect_problem_ids_for_group(sub)
+        ids |= collect_problem_ids_for_group(sub, viewable_contest_ids)
     for cgc in group.subcontests:
-        ids |= collect_problem_ids_for_contest(cgc.contest)
+        ids |= collect_problem_ids_for_contest(cgc.contest, viewable_contest_ids)
     return ids
 
 
