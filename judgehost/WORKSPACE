@@ -1904,10 +1904,10 @@ gazelle_dependencies()
 ### EVALUATOR LIB:  comment out for local development
 http_archive(
     name = "com_github_jsannemo_omogenexec",
-    sha256 = "a65a768034212ed109bcb35b91113548ef2b97f88cc96135a426315a23bdf110",
-    strip_prefix = "omogenexec-d75912aac73d9bb21e977c4a6c5a7cbfeb46bf55",
+    sha256 = "ad1462e47777b2edecf6e3e2d12237123eb29859f7725d669bed8c0f8534e187",
+    strip_prefix = "omogenexec-c243c1231825247cbd749d1670250bb7276bc82f",
     urls = [
-        "https://github.com/Matistjati/omogenexec/archive/d75912aac73d9bb21e977c4a6c5a7cbfeb46bf55.zip",
+        "https://github.com/Matistjati/omogenexec/archive/c243c1231825247cbd749d1670250bb7276bc82f.zip",
     ],
 )
 ### EVALUATOR LIB:  uncomment for local development

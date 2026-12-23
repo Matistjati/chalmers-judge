@@ -112,6 +112,14 @@ func toStorageVerdict(verdict apipb.Verdict) storage.Verdict {
 	panic(fmt.Sprintf("unknown API verdict: %v", verdict))
 }
 
+// removeRunFiles removes the files of a judged run, which include output based on secret test data. The files are kept if
+// the judging failed, to make it possible to find out why.
+func removeRunFiles(subRoot string) {
+	if err := os.RemoveAll(subRoot); err != nil {
+		logger.Warningf("failed removing %s: %v", subRoot, err)
+	}
+}
+
 func evaluate(runId int64) error {
 	evalMutex.Lock()
 	defer evalMutex.Unlock()
@@ -181,6 +189,7 @@ func evaluate(runId int64) error {
 		if res := storage.GormDB.Select("CompileError", "Status").Save(&run); res.Error != nil {
 			return fmt.Errorf("failed marking program as compile error: %v", res.Error)
 		}
+		removeRunFiles(subRoot)
 		return nil
 	} else {
 		run.Status = storage.StatusRunning
@@ -306,6 +315,7 @@ func evaluate(runId int64) error {
 	if res := storage.GormDB.Select("Status", "Verdict", "TimeUsageMs", "Score").Save(&run); res.Error != nil {
 		return fmt.Errorf("failed writing submission results: %v", res.Error)
 	}
+	removeRunFiles(subRoot)
 	return nil
 }
 

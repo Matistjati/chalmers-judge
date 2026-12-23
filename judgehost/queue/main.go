@@ -105,11 +105,11 @@ func main() {
 
 			// TODO: retry failed judging 1 more time
 			if err != nil {
-				logger.Fatalf("Failed judging %d: %v", sub, err)
+				logger.Errorf("Failed judging %d: %v", sub, err)
 				if res := storage.GormDB.Model(
 					&storage.SubmissionRun{SubmissionRunId: sub},
 				).Update("Status", storage.StatusJudgeError); res.Error != nil {
-					logger.Warningf("failed marking run as compiling: %v", res.Error)
+					logger.Warningf("failed marking run as judging error: %v", res.Error)
 				}
 			}
 			break
